@@ -1,7 +1,7 @@
 {
   "name": "@achiral/chiro",
   "version": "0.2.0",
-  "description": "TypeScript SDK for the Achiral Memory API",
+  "description": "TypeScript SDK for Achiral, multiplayer memory for teams of people and agents.",
   "type": "module",
   "packageManager": "pnpm@11.9.0",
   "license": "Apache-2.0",
@@ -20,7 +20,10 @@
     "agent-memory",
     "act-r",
     "sdk",
-    "typescript"
+    "typescript",
+    "team-memory",
+    "multiplayer-memory",
+    "mcp"
   ],
   "sideEffects": false,
   "files": [
