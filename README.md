@@ -76,6 +76,10 @@ await openai.chat.completions.create({
 - `memory.retrieve(input)`; natural alias: `memory.recall(input)`
 - `memory.encode(input, options)`; natural alias: `memory.remember(input, options)`
 - `memory.events.ingest(input, options)`
+- `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and `inHistory` once the event is searchable in history
+- `memory.history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor
+- `memory.history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
+- `memory.history.window({ ref, before, after })` reads a passage and what came just before and after it
 - `memory.reinforce(id, input)`
 - `memory.suppress(id, input)`
 - `memory.explain(id)`

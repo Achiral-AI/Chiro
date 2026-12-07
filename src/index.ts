@@ -64,6 +64,85 @@ export type MemoryEventInput = MemoryScope & {
   metadata?: Record<string, unknown>;
 };
 
+/** A batch record: an event with your own id, so a retried record is recognized. */
+export type MemoryEventRecord = Omit<MemoryEventInput, keyof MemoryScope> & { id: string };
+
+export type EventReceipt =
+  | {
+      index: number;
+      id: string;
+      status: "accepted" | "duplicate";
+      businessEventId: string | null;
+      /** Stored durably either way; true once the event is in history and searchable there. */
+      inHistory: boolean;
+      reviewRequired?: true;
+    }
+  | {
+      index: number;
+      id: string | null;
+      status: "rejected";
+      /** Whether sending the same record again can succeed. */
+      retryable: boolean;
+      error: { code: string; message: string };
+    };
+
+export type EventBatchResponse = { object: "memory.event_batch"; data: EventReceipt[] };
+
+export type HistoryReadInput = { cursor?: string; limit?: number };
+
+export type HistoryEntry = {
+  ref: string;
+  source: "event" | "chat" | "action";
+  role: string;
+  occurredAt: string;
+  revisionStatus: "current" | "superseded";
+  text: string;
+};
+
+export type HistoryPage = {
+  entries: HistoryEntry[];
+  /** Pass to the next read. Opaque; null only while history is first recovering. */
+  cursor: string | null;
+  /** History was rebuilt after a gap: start again from this cursor. */
+  reset?: true;
+  status?: "recovering";
+};
+
+export type HistoryRetrieveInput = {
+  cue: string;
+  not?: string;
+  after?: string;
+  before?: string;
+  exclude?: string[];
+  /** 1 to 3. Defaults to 1. */
+  limit?: number;
+};
+
+export type HistoryMatch = {
+  ref: string;
+  source: "event" | "chat" | "action";
+  role: string;
+  by: string | null;
+  occurredAt: string;
+  revisionStatus: "current" | "superseded";
+  snippet: string | null;
+};
+
+export type HistoryWindowInput = { ref: string; before?: number; after?: number };
+
+export type HistoryPassage = Omit<HistoryMatch, "snippet"> & { text: string | null };
+
+export type HistoryWindow =
+  | {
+      status: "available";
+      passage: HistoryPassage;
+      before: HistoryPassage[];
+      after: HistoryPassage[];
+      /** False when the passage was cut to the history length limit. */
+      complete: boolean;
+    }
+  | { status: "unavailable" };
+
 export type ReinforceInput = {
   reason?: string;
   weight?: number;
@@ -166,6 +245,21 @@ export class Chiro {
         ...options,
         idempotencyKey: options?.idempotencyKey ?? idempotencyKey("event", input),
       }),
+    ingestBatch: (records: MemoryEventRecord[], options?: RequestOptions) =>
+      this.request<EventBatchResponse>("POST", "/memory/events/batch", { records }, options),
+  };
+
+  /**
+   * The environment's history: what this key may see (events), in delivery
+   * order or by cue. History is per environment, never per agent.
+   */
+  readonly history = {
+    read: (input: HistoryReadInput = {}, options?: RequestOptions) =>
+      this.request<HistoryPage>("GET", `/memory/history${query(input)}`, undefined, options),
+    retrieve: (input: HistoryRetrieveInput, options?: RequestOptions) =>
+      this.request<{ matches: HistoryMatch[] }>("POST", "/memory/history/retrieve", input, options),
+    window: (input: HistoryWindowInput, options?: RequestOptions) =>
+      this.request<HistoryWindow>("POST", "/memory/history/window", input, options),
   };
 
   constructor(options: ChiroOptions) {
@@ -379,6 +473,15 @@ export class Chiro {
 
 function normalizeBaseURL(baseURL: string) {
   return baseURL.replace(/\/+$/, "");
+}
+
+function query(input: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
 }
 
 function shouldRetry(method: string) {
