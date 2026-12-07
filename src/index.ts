@@ -72,7 +72,7 @@ export type EventReceipt =
       index: number;
       id: string;
       status: "accepted" | "duplicate";
-      businessEventId: string | null;
+      businessEventId: string;
       /** Stored durably either way; true once the event is in history and searchable there. */
       inHistory: boolean;
       reviewRequired?: true;
@@ -81,7 +81,7 @@ export type EventReceipt =
       index: number;
       id: string | null;
       status: "rejected";
-      /** Whether sending the same record again can succeed. */
+      /** Whether sending the same record again can succeed. A stored record answers "duplicate". */
       retryable: boolean;
       error: { code: string; message: string };
     };
@@ -130,7 +130,11 @@ export type HistoryMatch = {
 
 export type HistoryWindowInput = { ref: string; before?: number; after?: number };
 
-export type HistoryPassage = Omit<HistoryMatch, "snippet"> & { text: string | null };
+export type HistoryPassage = Omit<HistoryMatch, "snippet"> & {
+  /** Null when this passage was already returned in the same turn. */
+  text: string | null;
+  alreadyInContext: boolean;
+};
 
 export type HistoryWindow =
   | {
