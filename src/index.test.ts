@@ -54,6 +54,51 @@ async function run() {
 
   assertPath(orgRequests[0], "/memory/mem_456/reinforce");
   assertPath(orgRequests[1], "/memory/mem_456");
+
+  // History is per environment, never per agent.
+  const historyRequests: CapturedRequest[] = [];
+  const historyChiro = new Chiro({
+    apiKey: "acm_test",
+    baseURL: "https://example.achiral.ai/v1",
+    agent: "api-sentinel",
+    fetch: captureFetch(historyRequests),
+  });
+
+  await historyChiro.history.read();
+  await historyChiro.history.read({ cursor: "MS4w", limit: 50 });
+  await historyChiro.history.retrieve({ cue: "Acme rollout", exclude: ["event:a:h1"], limit: 2 });
+  await historyChiro.history.window({ ref: "event:a:h1", before: 1 });
+  await historyChiro.events.ingestBatch([
+    { id: "deploy-1", type: "deployment.completed", source: "ci", text: "api deployed" },
+  ]);
+
+  assertPath(historyRequests[0], "/memory/history");
+  assertRequest(historyRequests[0], "GET", undefined);
+  assertPath(historyRequests[1], "/memory/history");
+  assertEqual(new URL(historyRequests[1].url).search, "?cursor=MS4w&limit=50");
+  assertPath(historyRequests[2], "/memory/history/retrieve");
+  assertRequest(historyRequests[2], "POST", {
+    cue: "Acme rollout",
+    exclude: ["event:a:h1"],
+    limit: 2,
+  });
+  assertPath(historyRequests[3], "/memory/history/window");
+  assertRequest(historyRequests[3], "POST", { ref: "event:a:h1", before: 1 });
+  assertPath(historyRequests[4], "/memory/events/batch");
+  assertRequest(historyRequests[4], "POST", {
+    records: [{ id: "deploy-1", type: "deployment.completed", source: "ci", text: "api deployed" }],
+  });
+}
+
+function assertRequest(request: CapturedRequest, method: string, body: unknown) {
+  assertEqual(request.init?.method, method);
+  assertEqual(request.init?.body === undefined ? undefined : JSON.parse(String(request.init.body)), body);
+}
+
+function assertEqual(actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
 }
 
 function assertPath(request: CapturedRequest | undefined, path: string) {
