@@ -1,8 +1,14 @@
 # @achiral/chiro
 
-TypeScript SDK for the [Achiral Memory API](https://achiral.ai/memory-api).
+The TypeScript SDK for [Achiral](https://achiral.ai/memory-api), multiplayer memory for teams of people and agents. Your app sends events and gets back memory that respects who can see what, says which fact is current, and shows where each memory came from.
 
-`@achiral/chiro` is the official TypeScript SDK for adding Achiral Memory API retrieval, encoding, events, reinforcement, suppression, explanation, and tombstoning to AI-native applications.
+With it you can:
+
+- retrieve memory for a prompt, and encode new memory
+- send events one at a time or in batches, each with a receipt
+- read back your environment's history, or find a passage in it by cue
+- reinforce, suppress, explain or delete a memory
+- chat with Chiro, streamed or not
 
 ## Install
 
@@ -50,7 +56,27 @@ await agentMemory.encode({
 });
 ```
 
-When `agent` is configured, `retrieve`, `encode`, `reinforce`, `suppress`, `explain`, and `delete` use agent-scoped Memory API paths by default. Without `agent`, they use organization-level memory. `recall()` and `remember()` remain natural aliases for `retrieve()` and `encode()`.
+When `agent` is configured, `retrieve`, `encode`, `reinforce`, `suppress`, `explain`, and `delete` use agent-scoped Memory API paths by default. Without `agent`, they use the team's shared memory. `recall()` and `remember()` remain natural aliases for `retrieve()` and `encode()`.
+
+## Search your app's history
+
+Every event your app sends lands in the environment's history, in the order it arrived. Read it back in pages, or ask for the passages that best match a cue.
+
+```ts
+const { matches } = await memory.history.retrieve({
+  cue: "Acme rollout legal sign-off",
+  after: "2026-11-01",
+  limit: 3,
+});
+
+const window = await memory.history.window({
+  ref: matches[0].ref,
+  before: 2,
+  after: 2,
+});
+```
+
+An API key sees only events. Your team's conversations and action records are never returned. History answers only after the team's owner turns on **History retrieval** for the environment.
 
 ## Bring your own model
 
@@ -132,4 +158,5 @@ Primary registry for V1 is npm. GitHub Packages and JSR are deferred until there
 - Product page: https://achiral.ai/memory-api
 - API docs: https://achiral.ai/docs/memory/api
 - SDK docs: https://achiral.ai/docs/memory/api/sdk
+- History docs: https://achiral.ai/docs/memory/api/history
 - Shelby Memory Agents: https://achiral.ai/ai-agent-memory
