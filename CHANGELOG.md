@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-Needs the Achiral Memory API with history (Achiral-AI/achiral.ai#332). The history methods answer only for environments whose owner has turned history retrieval on.
+Needs the Achiral Memory API with history (Achiral-AI/achiral.ai#332). History retrieval starts enabled. An owner can disable it per environment.
 
 ### Added
 

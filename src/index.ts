@@ -131,7 +131,7 @@ export type HistoryMatch = {
 export type HistoryWindowInput = { ref: string; before?: number; after?: number };
 
 export type HistoryPassage = Omit<HistoryMatch, "snippet"> & {
-  /** Null when this passage was already returned in the same turn. */
+  /** Null when already in context or the request budget is exhausted. */
   text: string | null;
   alreadyInContext: boolean;
 };
@@ -142,7 +142,7 @@ export type HistoryWindow =
       passage: HistoryPassage;
       before: HistoryPassage[];
       after: HistoryPassage[];
-      /** False when the passage was cut to the history length limit. */
+      /** False if storage or the request budget truncated the passage. */
       complete: boolean;
     }
   | { status: "unavailable" };

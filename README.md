@@ -12,6 +12,8 @@ With it you can:
 
 ## Install
 
+The history and batch examples require `@achiral/chiro` 0.3.0 or later. Check availability with `npm view @achiral/chiro@0.3.0 version`. On 0.2.0, use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for those operations.
+
 ```bash
 npm install @achiral/chiro
 ```
@@ -69,14 +71,18 @@ const { matches } = await memory.history.retrieve({
   limit: 3,
 });
 
-const window = await memory.history.window({
-  ref: matches[0].ref,
-  before: 2,
-  after: 2,
-});
+const match = matches[0];
+if (match) {
+  const result = await memory.history.window({ ref: match.ref });
+  if (result.status === "available" && result.passage.text) {
+    console.log(result.passage.text);
+  }
+}
 ```
 
-An API key sees only events. Your team's conversations and action records are never returned. History answers only after the team's owner turns on **History retrieval** for the environment.
+An API key sees only events. Your team's conversations and action records are never returned. History retrieval starts enabled. An owner can disable it for an environment. The access log records the cue text, so keep secrets out of queries.
+
+Ordered reads default to 100 entries. Even an empty page can have later events. Resume with its cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. A cue returns one match by default, up to three. Only the first 50 exclusions apply. A window defaults to two events on each side and can return `unavailable`. Retrieve and window calls each have a 3,000-token evidence budget and a 20-second time budget for admitting text.
 
 ## Bring your own model
 
@@ -147,9 +153,11 @@ This package uses SemVer. Publishing runs from GitHub Actions after a merge to `
 
 Required repository secret:
 
-- `NPM_TOKEN`: npm automation token with publish access to `@achiral/chiro`
+- `NPM_TOKEN`: npm token with publish access to `@achiral/chiro`
 
 Update the version in `package.json` as part of the release PR. After merge, the workflow runs tests, checks the npm tarball, tags the package version, publishes to npm with provenance, and creates a GitHub release.
+
+If publication failed after tagging, fix the publishing credentials in the repository settings. Run **Release** manually from `main` with **dry_run** checked first. The workflow tests the existing tag for the current package version, then checks npm. Run again with **dry_run** unchecked to publish a missing version or finish a missing GitHub release. Never move the tag. A later push with the same tag only runs checks.
 
 Primary registry for V1 is npm. GitHub Packages and JSR are deferred until there is a clear developer need for those channels.
 
