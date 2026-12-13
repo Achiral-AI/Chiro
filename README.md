@@ -82,6 +82,7 @@ if (match) {
 
 History retrieval starts enabled. An owner can disable it for an environment. The audit log includes up to 1,000 characters of the cue. Keep secrets out of queries.
 
+- History stores and searches only the first 8,000 characters of each entry. Ordered reads give no truncation marker. An available window reports `complete: false` if storage or the request budget cut the center passage short.
 - Ordered reads default to 100 entries. The service clamps the page size to 1 through 1,000. Even an empty page can have later events. Resume with the returned cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. On `reset`, reconcile previous results and resume from the new cursor.
 - Retrieval returns one match by default. The service clamps the count to 1 through 3, applies exclusive date bounds and uses only the first 50 exclusions. A window defaults to two events per side. The service clamps each side to 0 through 5. Check for `unavailable` before reading the passage.
 - Retrieve and window calls each allow 3,000 estimated evidence tokens and 20 seconds to admit text. A passage can be shortened or null. Retrieval stops starting new access checks after 3 seconds.
@@ -132,7 +133,7 @@ await openai.chat.completions.create({
 - `memory.events.ingest(input, options)`
 - `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and a projection snapshot on stored receipts
 - `memory.history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor
-- `memory.history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
+- `memory.history.retrieve({ cue, source, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
 - `memory.history.window({ ref, before, after })` reads a passage and what came just before and after it
 - `memory.reinforce(id, input)`
 - `memory.suppress(id, input)`

@@ -100,6 +100,7 @@ export type HistoryEntry = {
   role: string;
   occurredAt: string;
   revisionStatus: "current" | "superseded";
+  /** First 8,000 characters at most. Ordered reads give no truncation marker. */
   text: string;
 };
 
@@ -113,6 +114,7 @@ export type HistoryPage = {
 };
 
 export type HistoryRetrieveInput = {
+  /** Search covers only the first 8,000 characters of each entry. */
   cue: string;
   /** Only event can match a developer key. */
   source?: "event" | "chat" | "action";
@@ -150,7 +152,7 @@ export type HistoryWindow =
       passage: HistoryPassage;
       before: HistoryPassage[];
       after: HistoryPassage[];
-      /** False if storage or the request budget truncated the passage. */
+      /** False if the 8,000-character storage limit or request budget cut the center passage short. */
       complete: boolean;
     }
   | { status: "unavailable" };
