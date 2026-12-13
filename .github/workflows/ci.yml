@@ -27,9 +27,11 @@ jobs:
       - name: Install the built package in a clean consumer
         run: |
           tarball=$(npm pack --ignore-scripts --silent)
+          version=$(node -p "require('./package.json').version")
           consumer=$(mktemp -d)
           npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "./$tarball"
           cd "$consumer"
+          test "$(node -p "require('./node_modules/@achiral/chiro/package.json').version")" = "$version"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict'
           import { Chiro } from '@achiral/chiro'

@@ -7,20 +7,18 @@ With it you can:
 - retrieve memory for a prompt, and encode new memory
 - send events one at a time or in batches, each with a receipt
 - read back your environment's history, or find a passage in it by cue
-- reinforce, suppress, explain or delete a memory
+- reinforce, suppress, explain or tombstone a memory
 - chat with Chiro, streamed or not
 
 ## Install
 
-The history and batch examples require `@achiral/chiro` 0.3.0 or later. Check availability with `npm view @achiral/chiro@0.3.0 version`. On 0.2.0, use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for those operations.
+These examples target [@achiral/chiro 0.3.0](https://github.com/Achiral-AI/Chiro/tree/v0.3.0). Check that your registry returns `0.3.0` before installing. If it is unavailable, use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) or build the tagged source.
 
 ```bash
-npm install @achiral/chiro
+npm view @achiral/chiro@0.3.0 version && npm install --save-exact @achiral/chiro@0.3.0
 ```
 
-```bash
-pnpm add @achiral/chiro
-```
+With pnpm, run `pnpm add --save-exact @achiral/chiro@0.3.0` once your registry lists it.
 
 ## Quickstart
 
@@ -133,12 +131,12 @@ await openai.chat.completions.create({
 - `memory.events.ingest(input, options)`
 - `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and a projection snapshot on stored receipts
 - `memory.history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor
-- `memory.history.retrieve({ cue, source, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
+- `memory.history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
 - `memory.history.window({ ref, before, after })` reads a passage and what came just before and after it
 - `memory.reinforce(id, input)`
 - `memory.suppress(id, input)`
 - `memory.explain(id)`
-- `memory.delete(id)` tombstones memory so it no longer appears in normal recall
+- `memory.delete(id)` tombstones the memory. The response includes `tombstoned: true`. The record stays available for audit and leaves normal recall.
 - `memory.chat(input)`
 - `memory.streamChat(input)`
 

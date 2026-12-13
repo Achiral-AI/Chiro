@@ -1,4 +1,4 @@
-import { Chiro, type FetchLike } from "./index.js";
+import { Chiro, type FetchLike, type TombstoneReceipt } from "./index.js";
 
 type CapturedRequest = {
   url: string;
@@ -56,6 +56,26 @@ async function run() {
   assertPath(orgRequests[0], "/memory/mem_456/reinforce");
   assertPath(orgRequests[1], "/memory/mem_456");
   assertRequest(orgRequests[1], "DELETE", undefined);
+
+  const receipt: TombstoneReceipt = {
+    object: "memory.deleted",
+    id: "mem/1",
+    collection: "ConversationMemory",
+    deleted: true,
+    tombstoned: true,
+    deletedAt: "2026-12-13T10:00:00.000Z",
+  };
+  const scoped = new Chiro({
+    apiKey: "test",
+    agent: "default",
+    fetch: async (url, init) => {
+      assertEqual(new URL(String(url)).pathname, "/v1/memory/agents/api%20sentinel/mem%2F1");
+      assertEqual(init?.method, "DELETE");
+      return Response.json(receipt);
+    },
+  });
+  const result: TombstoneReceipt = await scoped.delete(receipt.id, { agent: "api sentinel" });
+  assertEqual(result, receipt);
 
   // History is per environment, never per agent.
   const historyRequests: CapturedRequest[] = [];

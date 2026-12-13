@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Type the tombstone receipt returned by `delete()` and check agent-scoped requests.
 - Add pull request checks for the built tarball and a manual retry path for a tagged release.
 - Describe batch visibility at receipt time. Type the required batch text, optional source, History source filter and optional context flag.
 

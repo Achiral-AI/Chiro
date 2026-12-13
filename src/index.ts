@@ -231,6 +231,16 @@ export type EncodeResponse = {
 
 export type RememberResponse = EncodeResponse;
 
+/** A tombstoned memory leaves normal recall. Its record remains for audit. */
+export type TombstoneReceipt = {
+  object: "memory.deleted";
+  id: string;
+  collection: string;
+  deleted: true;
+  tombstoned: true;
+  deletedAt: string;
+};
+
 export class ChiroError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -339,8 +349,9 @@ export class Chiro {
     );
   }
 
+  /** Tombstone a memory in the selected scope. */
   delete(id: string, options?: ScopedRequestOptions) {
-    return this.request<unknown>(
+    return this.request<TombstoneReceipt>(
       "DELETE",
       this.memoryControlPath(id, undefined, options),
       undefined,
