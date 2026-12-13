@@ -41,6 +41,7 @@ async function run() {
   assertPath(requests[5], "/memory/agents/api-sentinel/mem_123/suppress");
   assertPath(requests[6], "/memory/agents/api-sentinel/mem_123/provenance");
   assertPath(requests[7], "/memory/agents/api-sentinel/mem_123");
+  assertRequest(requests[7], "DELETE", undefined);
 
   const orgRequests: CapturedRequest[] = [];
   const orgChiro = new Chiro({
@@ -54,6 +55,7 @@ async function run() {
 
   assertPath(orgRequests[0], "/memory/mem_456/reinforce");
   assertPath(orgRequests[1], "/memory/mem_456");
+  assertRequest(orgRequests[1], "DELETE", undefined);
 
   // History is per environment, never per agent.
   const historyRequests: CapturedRequest[] = [];
@@ -66,11 +68,17 @@ async function run() {
 
   await historyChiro.history.read();
   await historyChiro.history.read({ cursor: "MS4w", limit: 50 });
-  await historyChiro.history.retrieve({ cue: "Acme rollout", exclude: ["event:a:h1"], limit: 2 });
+  const exclude = Array.from({ length: 51 }, (_, i) => `event:a:h${i}`);
+  await historyChiro.history.retrieve({ cue: "Acme rollout", source: "event", exclude, limit: 2 });
   await historyChiro.history.window({ ref: "event:a:h1", before: 1 });
   await historyChiro.events.ingestBatch([
     { id: "deploy-1", type: "deployment.completed", source: "ci", text: "api deployed" },
   ]);
+
+  await historyChiro.history.read({ cursor: "page+/=1" });
+  await historyChiro.history.window({ ref: "event:a:h1", before: 0, after: 0 });
+  assertEqual(new URL(historyRequests[5].url).searchParams.get("cursor"), "page+/=1");
+  assertRequest(historyRequests[6], "POST", { ref: "event:a:h1", before: 0, after: 0 });
 
   assertPath(historyRequests[0], "/memory/history");
   assertRequest(historyRequests[0], "GET", undefined);
@@ -79,7 +87,8 @@ async function run() {
   assertPath(historyRequests[2], "/memory/history/retrieve");
   assertRequest(historyRequests[2], "POST", {
     cue: "Acme rollout",
-    exclude: ["event:a:h1"],
+    source: "event",
+    exclude,
     limit: 2,
   });
   assertPath(historyRequests[3], "/memory/history/window");

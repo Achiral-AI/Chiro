@@ -1,0 +1,41 @@
+name: SDK CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Test and install SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Install the built package in a clean consumer
+        run: |
+          tarball=$(npm pack --ignore-scripts --silent)
+          consumer=$(mktemp -d)
+          npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "./$tarball"
+          cd "$consumer"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { Chiro } from '@achiral/chiro'
+          const client = new Chiro({ apiKey: 'test' })
+          for (const method of [client.delete, client.history.read, client.history.retrieve,
+                                client.history.window, client.events.ingestBatch]) {
+            assert.equal(typeof method, 'function')
+          }
+          JS

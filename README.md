@@ -62,12 +62,12 @@ When `agent` is configured, `retrieve`, `encode`, `reinforce`, `suppress`, `expl
 
 ## Search your app's history
 
-Every event your app sends lands in the environment's history, in the order it arrived. Read it back in pages, or ask for the passages that best match a cue.
+Read permitted events in delivery order, or search by cue. An accepted event can take time to reach history. Developer keys cannot read team conversations, action records or events from owner-only personal sources.
 
 ```ts
 const { matches } = await memory.history.retrieve({
   cue: "Acme rollout legal sign-off",
-  after: "2026-11-01",
+  after: "2026-11-01T00:00:00Z",
   limit: 3,
 });
 
@@ -80,9 +80,31 @@ if (match) {
 }
 ```
 
-An API key sees only events. Your team's conversations and action records are never returned. History retrieval starts enabled. An owner can disable it for an environment. The access log records the cue text, so keep secrets out of queries.
+History retrieval starts enabled. An owner can disable it for an environment. The audit log includes up to 1,000 characters of the cue. Keep secrets out of queries.
 
-Ordered reads default to 100 entries. Even an empty page can have later events. Resume with its cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. A cue returns one match by default, up to three. Only the first 50 exclusions apply. A window defaults to two events on each side and can return `unavailable`. Retrieve and window calls each have a 3,000-token evidence budget and a 20-second time budget for admitting text.
+- Ordered reads default to 100 entries. The service clamps the page size to 1 through 1,000. Even an empty page can have later events. Resume with the returned cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. On `reset`, reconcile previous results and resume from the new cursor.
+- Retrieval returns one match by default. The service clamps the count to 1 through 3, applies exclusive date bounds and uses only the first 50 exclusions. A window defaults to two events per side. The service clamps each side to 0 through 5. Check for `unavailable` before reading the passage.
+- Retrieve and window calls each allow 3,000 estimated evidence tokens and 20 seconds to admit text. A passage can be shortened or null. Retrieval stops starting new access checks after 3 seconds.
+
+## Check batch receipts
+
+Send records with a stable `id`, `type` and `text`. Check each receipt even on HTTP 200. A missing ID produces a rejected receipt with `error.code` set to `id_required`. Retry a retryable error with the same ID and key. Correct other errors first.
+
+```ts
+const records = [
+  { id: "deploy-abc123", type: "deployment.completed", source: "ci", text: "Deployed abc123." },
+];
+const batch = await memory.events.ingestBatch(records);
+for (const receipt of batch.data) {
+  if (receipt.status === "rejected") {
+    console.log(receipt.index, receipt.error.code, receipt.retryable);
+  } else {
+    console.log(receipt.businessEventId, receipt.inHistory, receipt.reviewRequired);
+  }
+}
+```
+
+Both `accepted` and `duplicate` mean the event is stored. The optional `reviewRequired` flag concerns memory formation. To refresh the `inHistory` snapshot, resend the same record with the same key and ID. A duplicate receipt reports the current projection state. Reads still enforce access.
 
 ## Bring your own model
 
@@ -108,7 +130,7 @@ await openai.chat.completions.create({
 - `memory.retrieve(input)`; natural alias: `memory.recall(input)`
 - `memory.encode(input, options)`; natural alias: `memory.remember(input, options)`
 - `memory.events.ingest(input, options)`
-- `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and `inHistory` once the event is searchable in history
+- `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and a projection snapshot on stored receipts
 - `memory.history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor
 - `memory.history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
 - `memory.history.window({ ref, before, after })` reads a passage and what came just before and after it
@@ -149,7 +171,7 @@ This package is the canonical V1 SDK for the Achiral Memory API. Framework packa
 
 ## Release
 
-This package uses SemVer. Publishing runs from GitHub Actions after a merge to `main`.
+This package uses SemVer. Pull requests run read-only tests and an offline install of the packed SDK. Only the release workflow on `main` can publish.
 
 Required repository secret:
 
@@ -157,7 +179,7 @@ Required repository secret:
 
 Update the version in `package.json` as part of the release PR. After merge, the workflow runs tests, checks the npm tarball, tags the package version, publishes to npm with provenance, and creates a GitHub release.
 
-If publication failed after tagging, fix the publishing credentials in the repository settings. Run **Release** manually from `main` with **dry_run** checked first. The workflow tests the existing tag for the current package version, then checks npm. Run again with **dry_run** unchecked to publish a missing version or finish a missing GitHub release. Never move the tag. A later push with the same tag only runs checks.
+If publication failed after tagging, fix the publishing credentials in the repository settings. Run **Release** manually from `main` with **dry_run** checked first. The workflow tests the existing tag for the current package version, then checks npm. Run again with **dry_run** unchecked to publish a missing version or finish a missing GitHub release. Never move the tag. A later push with the same tag only runs checks. A retry packages the exact commit behind that tag. Changes made after tagging need a new version.
 
 Primary registry for V1 is npm. GitHub Packages and JSR are deferred until there is a clear developer need for those channels.
 

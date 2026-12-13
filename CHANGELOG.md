@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add pull request checks for the built tarball and a manual retry path for a tagged release.
+- Describe batch visibility at receipt time. Type the required batch text, optional source, History source filter and optional context flag.
+
 ## 0.3.0
 
 Needs the Achiral Memory API with history (Achiral-AI/achiral.ai#332). History retrieval starts enabled. An owner can disable it per environment.
@@ -9,7 +14,7 @@ Needs the Achiral Memory API with history (Achiral-AI/achiral.ai#332). History r
 - `history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor.
 - `history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue. There is no next page: change the cue or `exclude` the refs you already have to see others.
 - `history.window({ ref, before, after })` reads a passage and the events just before and after it from the same source.
-- `events.ingestBatch(records)` sends many events at once. Give each record your own `id`. Each gets a receipt: `accepted`, `duplicate` (already stored, so a retry is safe) or `rejected` with `retryable`, plus `inHistory` once it can be found in history.
+- `events.ingestBatch(records)` sends many events at once. Give each record your own `id`. Each gets a receipt: `accepted`, `duplicate` (already stored, so a retry is safe) or `rejected` with `retryable`, plus an `inHistory` snapshot for stored records.
 - Types for these responses: `HistoryPage`, `HistoryMatch`, `HistoryWindow`, `HistoryPassage`, `EventReceipt` and `EventBatchResponse`.
 
 ### Changed

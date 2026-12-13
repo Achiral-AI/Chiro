@@ -65,7 +65,11 @@ export type MemoryEventInput = MemoryScope & {
 };
 
 /** A batch record: an event with your own id, so a retried record is recognized. */
-export type MemoryEventRecord = Omit<MemoryEventInput, keyof MemoryScope> & { id: string };
+export type MemoryEventRecord = Omit<MemoryEventInput, keyof MemoryScope | "source"> & {
+  id: string;
+  text: string;
+  source?: string;
+};
 
 export type EventReceipt =
   | {
@@ -73,7 +77,7 @@ export type EventReceipt =
       id: string;
       status: "accepted" | "duplicate";
       businessEventId: string;
-      /** Stored durably either way; true once the event is in history and searchable there. */
+      /** History projection at receipt time. Retry the same ID to refresh this value. */
       inHistory: boolean;
       reviewRequired?: true;
     }
@@ -110,9 +114,12 @@ export type HistoryPage = {
 
 export type HistoryRetrieveInput = {
   cue: string;
+  /** Only event can match a developer key. */
+  source?: "event" | "chat" | "action";
   not?: string;
   after?: string;
   before?: string;
+  /** The server applies only the first 50 references. */
   exclude?: string[];
   /** 1 to 3. Defaults to 1. */
   limit?: number;
@@ -126,11 +133,12 @@ export type HistoryMatch = {
   occurredAt: string;
   revisionStatus: "current" | "superseded";
   snippet: string | null;
+  alreadyInContext?: true;
 };
 
 export type HistoryWindowInput = { ref: string; before?: number; after?: number };
 
-export type HistoryPassage = Omit<HistoryMatch, "snippet"> & {
+export type HistoryPassage = Omit<HistoryMatch, "snippet" | "alreadyInContext"> & {
   /** Null when already in context or the request budget is exhausted. */
   text: string | null;
   alreadyInContext: boolean;
