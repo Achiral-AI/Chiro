@@ -7,18 +7,34 @@ With it you can:
 - retrieve memory for a prompt, and encode new memory
 - send events one at a time or in batches, each with a receipt
 - read back your environment's history, or find a passage in it by cue
-- reinforce, suppress, explain or delete a memory
+- reinforce, suppress, explain or tombstone a memory
 - chat with Chiro, streamed or not
 
 ## Install
 
-```bash
-npm install @achiral/chiro
-```
+These examples target [@achiral/chiro 0.3.0](https://github.com/Achiral-AI/Chiro/tree/v0.3.0). As of December 13, 2026, this version is a source preview and is not yet available on npm. Use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for batches and history, or build the exact tag in a new directory with Git, Node.js 20 or later and pnpm.
 
 ```bash
-pnpm add @achiral/chiro
+git clone --branch v0.3.0 --depth 1 https://github.com/Achiral-AI/Chiro.git chiro-0.3.0
+(
+  cd chiro-0.3.0 &&
+  pnpm install --frozen-lockfile &&
+  pnpm test &&
+  npm pack --ignore-scripts
+)
 ```
+
+From your application, run `npm install /path/to/chiro-0.3.0/achiral-chiro-0.3.0.tgz` with the actual path to the package you built.
+
+Once your registry lists the version, you can install it directly.
+
+```bash
+if [ "$(npm view @achiral/chiro@0.3.0 version)" = "0.3.0" ]; then
+  npm install --save-exact @achiral/chiro@0.3.0
+fi
+```
+
+With pnpm, run `pnpm add --save-exact @achiral/chiro@0.3.0` once your registry lists it.
 
 ## Quickstart
 
@@ -60,23 +76,50 @@ When `agent` is configured, `retrieve`, `encode`, `reinforce`, `suppress`, `expl
 
 ## Search your app's history
 
-Every event your app sends lands in the environment's history, in the order it arrived. Read it back in pages, or ask for the passages that best match a cue.
+Read permitted events in delivery order, or search by cue. An accepted event can take time to reach history. Developer keys cannot read team conversations, action records or events from owner-only personal sources.
 
 ```ts
 const { matches } = await memory.history.retrieve({
   cue: "Acme rollout legal sign-off",
-  after: "2026-11-01",
+  after: "2026-11-01T00:00:00Z",
   limit: 3,
 });
 
-const window = await memory.history.window({
-  ref: matches[0].ref,
-  before: 2,
-  after: 2,
-});
+const match = matches[0];
+if (match) {
+  const result = await memory.history.window({ ref: match.ref });
+  if (result.status === "available" && result.passage.text) {
+    console.log(result.passage.text);
+  }
+}
 ```
 
-An API key sees only events. Your team's conversations and action records are never returned. History answers only after the team's owner turns on **History retrieval** for the environment.
+History retrieval starts enabled. An owner can disable it for an environment. The audit log includes up to 1,000 characters of the cue. Keep secrets out of queries.
+
+- History stores and searches only the first 8,000 characters of each entry. Ordered reads give no truncation marker. An available window reports `complete: false` if storage or the request budget cut the center passage short.
+- Ordered reads default to 100 entries. The service clamps the page size to 1 through 1,000. Even an empty page can have later events. Resume with the returned cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. On `reset`, reconcile previous results and resume from the new cursor.
+- Retrieval returns one match by default. The service clamps the count to 1 through 3, applies exclusive date bounds and uses only the first 50 exclusions. A window defaults to two events per side. The service clamps each side to 0 through 5. Check for `unavailable` before reading the passage.
+- Retrieve and window calls each allow 3,000 estimated evidence tokens and 20 seconds to admit text. A passage can be shortened or null. Retrieval stops starting new access checks after 3 seconds.
+
+## Check batch receipts
+
+Send records with a stable `id`, `type` and `text`. Check each receipt even on HTTP 200. A missing ID produces a rejected receipt with `error.code` set to `id_required`. Retry a retryable error with the same ID and key. Correct other errors first.
+
+```ts
+const records = [
+  { id: "deploy-abc123", type: "deployment.completed", source: "ci", text: "Deployed abc123." },
+];
+const batch = await memory.events.ingestBatch(records);
+for (const receipt of batch.data) {
+  if (receipt.status === "rejected") {
+    console.log(receipt.index, receipt.error.code, receipt.retryable);
+  } else {
+    console.log(receipt.businessEventId, receipt.inHistory, receipt.reviewRequired);
+  }
+}
+```
+
+Both `accepted` and `duplicate` mean the event is stored. The optional `reviewRequired` flag concerns memory formation. To refresh the `inHistory` snapshot, resend the same record with the same key and ID. A duplicate receipt reports the current projection state. Reads still enforce access.
 
 ## Bring your own model
 
@@ -102,14 +145,14 @@ await openai.chat.completions.create({
 - `memory.retrieve(input)`; natural alias: `memory.recall(input)`
 - `memory.encode(input, options)`; natural alias: `memory.remember(input, options)`
 - `memory.events.ingest(input, options)`
-- `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and `inHistory` once the event is searchable in history
+- `memory.events.ingestBatch(records, options)` sends many events at once. Give each record your own `id`; a receipt per record says `accepted`, `duplicate` (already stored, safe after a retry) or `rejected` with `retryable`, and a projection snapshot on stored receipts
 - `memory.history.read({ cursor, limit })` reads the environment's history in order. Pass the returned `cursor` to the next call; on `reset`, start again from the new cursor
 - `memory.history.retrieve({ cue, not, after, before, exclude, limit })` returns up to three passages that best match a cue, with no next page: change the cue or `exclude` refs you have for others
 - `memory.history.window({ ref, before, after })` reads a passage and what came just before and after it
 - `memory.reinforce(id, input)`
 - `memory.suppress(id, input)`
 - `memory.explain(id)`
-- `memory.delete(id)` tombstones memory so it no longer appears in normal recall
+- `memory.delete(id)` tombstones the memory. The response includes `tombstoned: true`. The record stays available for audit and leaves normal recall.
 - `memory.chat(input)`
 - `memory.streamChat(input)`
 
@@ -143,13 +186,15 @@ This package is the canonical V1 SDK for the Achiral Memory API. Framework packa
 
 ## Release
 
-This package uses SemVer. Publishing runs from GitHub Actions after a merge to `main`.
+This package uses SemVer. Pull requests run read-only tests and an offline install of the packed SDK. Only the release workflow on `main` can publish.
 
 Required repository secret:
 
-- `NPM_TOKEN`: npm automation token with publish access to `@achiral/chiro`
+- `NPM_TOKEN`: npm token with publish access to `@achiral/chiro`
 
 Update the version in `package.json` as part of the release PR. After merge, the workflow runs tests, checks the npm tarball, tags the package version, publishes to npm with provenance, and creates a GitHub release.
+
+If publication failed after tagging, fix the publishing credentials in the repository settings. Run **Release** manually from `main` with **dry_run** checked first. The workflow tests the existing tag for the current package version, then checks npm. Run again with **dry_run** unchecked to publish a missing version or finish a missing GitHub release. Never move the tag. A later push with the same tag only runs checks. A retry packages the exact commit behind that tag. Changes made after tagging need a new version.
 
 Primary registry for V1 is npm. GitHub Packages and JSR are deferred until there is a clear developer need for those channels.
 
