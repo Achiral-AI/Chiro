@@ -12,29 +12,14 @@ With it you can:
 
 ## Install
 
-These examples target [@achiral/chiro 0.3.0](https://github.com/Achiral-AI/Chiro/tree/v0.3.0). As of December 13, 2026, this version is a source preview and is not yet available on npm. Use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for batches and history, or build the exact tag in a new directory with Git, Node.js 20 or later and pnpm.
+These examples use [@achiral/chiro 0.3.1](https://github.com/Achiral-AI/Chiro/tree/v0.3.1). Check that your registry lists this version before installing. If it is unavailable, use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for batches and history.
 
 ```bash
-git clone --branch v0.3.0 --depth 1 https://github.com/Achiral-AI/Chiro.git chiro-0.3.0
-(
-  cd chiro-0.3.0 &&
-  pnpm install --frozen-lockfile &&
-  pnpm test &&
-  npm pack --ignore-scripts
-)
+npm view @achiral/chiro@0.3.1 version
+npm install --save-exact @achiral/chiro@0.3.1
 ```
 
-From your application, run `npm install /path/to/chiro-0.3.0/achiral-chiro-0.3.0.tgz` with the actual path to the package you built.
-
-Once your registry lists the version, you can install it directly.
-
-```bash
-if [ "$(npm view @achiral/chiro@0.3.0 version)" = "0.3.0" ]; then
-  npm install --save-exact @achiral/chiro@0.3.0
-fi
-```
-
-With pnpm, run `pnpm add --save-exact @achiral/chiro@0.3.0` once your registry lists it.
+With pnpm, run `pnpm add --save-exact @achiral/chiro@0.3.1`.
 
 ## Quickstart
 
@@ -87,7 +72,7 @@ const { matches } = await memory.history.retrieve({
 
 const match = matches[0];
 if (match) {
-  const result = await memory.history.window({ ref: match.ref });
+  const result = await memory.history.window({ ref: match.ref, offset: match.offset ?? 0 });
   if (result.status === "available" && result.passage.text) {
     console.log(result.passage.text);
   }
@@ -96,7 +81,8 @@ if (match) {
 
 History retrieval starts enabled. An owner can disable it for an environment. The audit log includes up to 1,000 characters of the cue. Keep secrets out of queries.
 
-- History stores and searches only the first 8,000 characters of each entry. Ordered reads give no truncation marker. An available window reports `complete: false` if storage or the request budget cut the center passage short.
+- Search covers the full approved text of newly indexed events. A long match can include `offset`. Send it with the same `ref` to open the matching passage. An ordered entry or window passage can include `nextOffset` for continuing within that revision. Treat `truncated: true` as incomplete historical evidence.
+- A window reports `complete: false` if it omits any of the center revision, including text before the requested offset. To read from the beginning, use offset zero. See the [HTTP window route](https://achiral.ai/docs/memory/api/history#read-a-window) for a continuation example.
 - Ordered reads default to 100 entries. The service clamps the page size to 1 through 1,000. Even an empty page can have later events. Resume with the returned cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. On `reset`, reconcile previous results and resume from the new cursor.
 - Retrieval returns one match by default. The service clamps the count to 1 through 3, applies exclusive date bounds and uses only the first 50 exclusions. A window defaults to two events per side. The service clamps each side to 0 through 5. Check for `unavailable` before reading the passage.
 - Retrieve and window calls each allow 3,000 estimated evidence tokens and 20 seconds to admit text. A passage can be shortened or null. Retrieval stops starting new access checks after 3 seconds.

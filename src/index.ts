@@ -100,7 +100,11 @@ export type HistoryEntry = {
   role: string;
   occurredAt: string;
   revisionStatus: "current" | "superseded";
-  /** First 8,000 characters at most. Ordered reads give no truncation marker. */
+  /** Continue the same revision with window({ ref, offset: nextOffset }). */
+  nextOffset?: number;
+  /** Only a prefix of this legacy revision survives in History. */
+  truncated?: true;
+  /** First passage of the approved text. */
   text: string;
 };
 
@@ -114,7 +118,7 @@ export type HistoryPage = {
 };
 
 export type HistoryRetrieveInput = {
-  /** Search covers only the first 8,000 characters of each entry. */
+  /** Search the full approved text of each accessible revision. */
   cue: string;
   /** Only event can match a developer key. */
   source?: "event" | "chat" | "action";
@@ -134,13 +138,18 @@ export type HistoryMatch = {
   by: string | null;
   occurredAt: string;
   revisionStatus: "current" | "superseded";
+  /** UTF-16 starting position for window() on long matches. */
+  offset?: number;
+  truncated?: true;
   snippet: string | null;
   alreadyInContext?: true;
 };
 
-export type HistoryWindowInput = { ref: string; before?: number; after?: number };
+export type HistoryWindowInput = { ref: string; offset?: number; before?: number; after?: number };
 
 export type HistoryPassage = Omit<HistoryMatch, "snippet" | "alreadyInContext"> & {
+  /** When present, use this as offset with the same ref. */
+  nextOffset?: number;
   /** Null when already in context or the request budget is exhausted. */
   text: string | null;
   alreadyInContext: boolean;
@@ -152,7 +161,7 @@ export type HistoryWindow =
       passage: HistoryPassage;
       before: HistoryPassage[];
       after: HistoryPassage[];
-      /** False if the 8,000-character storage limit or request budget cut the center passage short. */
+      /** True only when the response covers the entire center revision. */
       complete: boolean;
     }
   | { status: "unavailable" };
