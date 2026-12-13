@@ -96,7 +96,8 @@ if (match) {
 
 History retrieval starts enabled. An owner can disable it for an environment. The audit log includes up to 1,000 characters of the cue. Keep secrets out of queries.
 
-- History stores and searches only the first 8,000 characters of each entry. Ordered reads give no truncation marker. An available window reports `complete: false` if storage or the request budget cut the center passage short.
+- Search covers the full approved text of newly indexed events. A long match can include `offset`. Send it with the same `ref` to open the matching passage. An ordered entry or window passage can include `nextOffset` for continuing within that revision. Treat `truncated: true` as incomplete historical evidence.
+- A window reports `complete: false` if it omits any of the center revision, including text before the requested offset. To read from the beginning, use offset zero. These optional TypeScript fields are available on the current branch. For the tagged 0.3.0 preview use the [HTTP window route](https://achiral.ai/docs/memory/api/history#read-a-window) for offsets.
 - Ordered reads default to 100 entries. The service clamps the page size to 1 through 1,000. Even an empty page can have later events. Resume with the returned cursor. During `recovering`, wait and retry with the previous cursor, omitting it if null. On `reset`, reconcile previous results and resume from the new cursor.
 - Retrieval returns one match by default. The service clamps the count to 1 through 3, applies exclusive date bounds and uses only the first 50 exclusions. A window defaults to two events per side. The service clamps each side to 0 through 5. Check for `unavailable` before reading the passage.
 - Retrieve and window calls each allow 3,000 estimated evidence tokens and 20 seconds to admit text. A passage can be shortened or null. Retrieval stops starting new access checks after 3 seconds.

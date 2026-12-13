@@ -88,6 +88,31 @@ async function run() {
 
   await historyChiro.history.read();
   await historyChiro.history.read({ cursor: "MS4w", limit: 50 });
+  const pages = new Chiro({
+    apiKey: "fixture",
+    fetch: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/retrieve")) {
+        return Response.json({ matches: [{ ref: "event:a:r1", offset: 15000, snippet: "EU excluded" }] });
+      }
+      const body = JSON.parse(String(init?.body));
+      assertEqual(path, "/v1/memory/history/window");
+      assertEqual(body.ref, "event:a:r1");
+      if (body.offset === 15000) {
+        return Response.json({ status: "available", complete: false, passage: { offset: 15000, nextOffset: 27000 } });
+      }
+      assertEqual(body.offset, 27000);
+      return Response.json({ status: "unavailable" });
+    },
+  });
+  const { matches: [match] } = await pages.history.retrieve({ cue: "EU excluded" });
+  const page = await pages.history.window({ ref: match.ref, offset: match.offset });
+  if (page.status !== "available") throw new Error("Expected a passage");
+  assertEqual(page.complete, false);
+  assertEqual(page.passage.offset, 15000);
+  assertEqual(page.passage.nextOffset, 27000);
+  assertEqual((await pages.history.window({ ref: match.ref, offset: page.passage.nextOffset })).status, "unavailable");
+
   const exclude = Array.from({ length: 51 }, (_, i) => `event:a:h${i}`);
   await historyChiro.history.retrieve({ cue: "Acme rollout", source: "event", exclude, limit: 2 });
   await historyChiro.history.window({ ref: "event:a:h1", before: 1 });
