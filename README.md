@@ -12,10 +12,26 @@ With it you can:
 
 ## Install
 
-These examples target [@achiral/chiro 0.3.0](https://github.com/Achiral-AI/Chiro/tree/v0.3.0). Check that your registry returns `0.3.0` before installing. If it is unavailable, use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) or build the tagged source.
+These examples target [@achiral/chiro 0.3.0](https://github.com/Achiral-AI/Chiro/tree/v0.3.0). As of December 13, 2026, this version is a source preview and is not yet available on npm. Use the [HTTP API](https://achiral.ai/docs/memory/api/developer-memory-api) for batches and history, or build the exact tag in a new directory with Git, Node.js 20 or later and pnpm.
 
 ```bash
-npm view @achiral/chiro@0.3.0 version && npm install --save-exact @achiral/chiro@0.3.0
+git clone --branch v0.3.0 --depth 1 https://github.com/Achiral-AI/Chiro.git chiro-0.3.0
+(
+  cd chiro-0.3.0 &&
+  pnpm install --frozen-lockfile &&
+  pnpm test &&
+  npm pack --ignore-scripts
+)
+```
+
+From your application, run `npm install /path/to/chiro-0.3.0/achiral-chiro-0.3.0.tgz` with the actual path to the package you built.
+
+Once your registry lists the version, you can install it directly.
+
+```bash
+if [ "$(npm view @achiral/chiro@0.3.0 version)" = "0.3.0" ]; then
+  npm install --save-exact @achiral/chiro@0.3.0
+fi
 ```
 
 With pnpm, run `pnpm add --save-exact @achiral/chiro@0.3.0` once your registry lists it.
