@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Type `trust` (`"trusted"` or `"untrusted"`) and `memoryTier` on `MemoryRecord`, as the Memory API returns them for each recalled memory.
+- Deprecate `MemoryRecord.tier`. The API never sends it; read `memoryTier` instead.
+
 ## 0.3.1
 
 - Support offsets for reading long History revisions. Ordered entries and window passages can include a continuation. Older incomplete revisions carry a truncation flag.

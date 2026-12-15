@@ -65,7 +65,10 @@ export type MemoryEventInput = MemoryScope & {
 };
 
 /** A batch record: an event with your own id, so a retried record is recognized. */
-export type MemoryEventRecord = Omit<MemoryEventInput, keyof MemoryScope | "source"> & {
+export type MemoryEventRecord = Omit<
+  MemoryEventInput,
+  keyof MemoryScope | "source"
+> & {
   id: string;
   text: string;
   source?: string;
@@ -90,7 +93,10 @@ export type EventReceipt =
       error: { code: string; message: string };
     };
 
-export type EventBatchResponse = { object: "memory.event_batch"; data: EventReceipt[] };
+export type EventBatchResponse = {
+  object: "memory.event_batch";
+  data: EventReceipt[];
+};
 
 export type HistoryReadInput = { cursor?: string; limit?: number };
 
@@ -145,9 +151,17 @@ export type HistoryMatch = {
   alreadyInContext?: true;
 };
 
-export type HistoryWindowInput = { ref: string; offset?: number; before?: number; after?: number };
+export type HistoryWindowInput = {
+  ref: string;
+  offset?: number;
+  before?: number;
+  after?: number;
+};
 
-export type HistoryPassage = Omit<HistoryMatch, "snippet" | "alreadyInContext"> & {
+export type HistoryPassage = Omit<
+  HistoryMatch,
+  "snippet" | "alreadyInContext"
+> & {
   /** When present, use this as offset with the same ref. */
   nextOffset?: number;
   /** Null when already in context or the request budget is exhausted. */
@@ -210,7 +224,11 @@ export type MemoryRecord = {
   text?: string;
   score?: number;
   activationScore?: number;
+  /** @deprecated The Memory API never sends `tier`. Read `memoryTier`. */
   tier?: string;
+  /** Untrusted memories came from an untrusted key or were labelled untrusted when written. */
+  trust?: "trusted" | "untrusted";
+  memoryTier?: string | null;
   confidence?: number;
   source?: string | Record<string, unknown>;
   createdAt?: string;
@@ -255,7 +273,10 @@ export class ChiroError extends Error {
   readonly code?: string;
   readonly response?: unknown;
 
-  constructor(message: string, options: { status: number; code?: string; response?: unknown }) {
+  constructor(
+    message: string,
+    options: { status: number; code?: string; response?: unknown },
+  ) {
     super(message);
     this.name = "ChiroError";
     this.status = options.status;
@@ -276,10 +297,16 @@ export class Chiro {
     ingest: (input: MemoryEventInput, options?: RequestOptions) =>
       this.request<unknown>("POST", "/memory/events", input, {
         ...options,
-        idempotencyKey: options?.idempotencyKey ?? idempotencyKey("event", input),
+        idempotencyKey:
+          options?.idempotencyKey ?? idempotencyKey("event", input),
       }),
     ingestBatch: (records: MemoryEventRecord[], options?: RequestOptions) =>
-      this.request<EventBatchResponse>("POST", "/memory/events/batch", { records }, options),
+      this.request<EventBatchResponse>(
+        "POST",
+        "/memory/events/batch",
+        { records },
+        options,
+      ),
   };
 
   /**
@@ -288,11 +315,26 @@ export class Chiro {
    */
   readonly history = {
     read: (input: HistoryReadInput = {}, options?: RequestOptions) =>
-      this.request<HistoryPage>("GET", `/memory/history${query(input)}`, undefined, options),
+      this.request<HistoryPage>(
+        "GET",
+        `/memory/history${query(input)}`,
+        undefined,
+        options,
+      ),
     retrieve: (input: HistoryRetrieveInput, options?: RequestOptions) =>
-      this.request<{ matches: HistoryMatch[] }>("POST", "/memory/history/retrieve", input, options),
+      this.request<{ matches: HistoryMatch[] }>(
+        "POST",
+        "/memory/history/retrieve",
+        input,
+        options,
+      ),
     window: (input: HistoryWindowInput, options?: RequestOptions) =>
-      this.request<HistoryWindow>("POST", "/memory/history/window", input, options),
+      this.request<HistoryWindow>(
+        "POST",
+        "/memory/history/window",
+        input,
+        options,
+      ),
   };
 
   constructor(options: ChiroOptions) {
@@ -301,7 +343,9 @@ export class Chiro {
     }
 
     this.apiKey = options.apiKey;
-    this.baseURL = normalizeBaseURL(options.baseURL ?? "https://api.achiral.ai/v1");
+    this.baseURL = normalizeBaseURL(
+      options.baseURL ?? "https://api.achiral.ai/v1",
+    );
     this.agent = options.agent;
     this.retries = options.retries ?? 2;
     this.fetcher = options.fetch ?? globalThis.fetch?.bind(globalThis);
@@ -313,7 +357,12 @@ export class Chiro {
   }
 
   retrieve(input: RetrieveInput, options?: RequestOptions) {
-    return this.request<RetrieveResponse>("POST", this.memoryPath("/memory/retrieve", input), input, options);
+    return this.request<RetrieveResponse>(
+      "POST",
+      this.memoryPath("/memory/retrieve", input),
+      input,
+      options,
+    );
   }
 
   recall(input: RecallInput, options?: RequestOptions) {
@@ -321,17 +370,27 @@ export class Chiro {
   }
 
   encode(input: EncodeInput, options?: RequestOptions) {
-    return this.request<EncodeResponse>("POST", this.memoryPath("/memory", input), input, {
-      ...options,
-      idempotencyKey: options?.idempotencyKey ?? idempotencyKey("memory", input),
-    });
+    return this.request<EncodeResponse>(
+      "POST",
+      this.memoryPath("/memory", input),
+      input,
+      {
+        ...options,
+        idempotencyKey:
+          options?.idempotencyKey ?? idempotencyKey("memory", input),
+      },
+    );
   }
 
   remember(input: RememberInput, options?: RequestOptions) {
     return this.encode(input, options);
   }
 
-  reinforce(id: string, input: ReinforceInput = {}, options?: ScopedRequestOptions) {
+  reinforce(
+    id: string,
+    input: ReinforceInput = {},
+    options?: ScopedRequestOptions,
+  ) {
     return this.request<unknown>(
       "POST",
       this.memoryControlPath(id, "reinforce", options),
@@ -340,7 +399,11 @@ export class Chiro {
     );
   }
 
-  suppress(id: string, input: SuppressInput = {}, options?: ScopedRequestOptions) {
+  suppress(
+    id: string,
+    input: SuppressInput = {},
+    options?: ScopedRequestOptions,
+  ) {
     return this.request<unknown>(
       "POST",
       this.memoryControlPath(id, "suppress", options),
@@ -368,9 +431,15 @@ export class Chiro {
     );
   }
 
-  chat(input: StreamChatInput & { stream: true }, options?: RequestOptions): Promise<AsyncIterable<ChatStreamChunk>>;
+  chat(
+    input: StreamChatInput & { stream: true },
+    options?: RequestOptions,
+  ): Promise<AsyncIterable<ChatStreamChunk>>;
   chat(input: ChatInput, options?: RequestOptions): Promise<ChatResponse>;
-  chat(input: ChatInput | (StreamChatInput & { stream: true }), options?: RequestOptions) {
+  chat(
+    input: ChatInput | (StreamChatInput & { stream: true }),
+    options?: RequestOptions,
+  ) {
     if (input.stream === true) {
       return this.streamChat(input, options);
     }
@@ -389,8 +458,10 @@ export class Chiro {
   private memoryPath(path: string, input: MemoryScope) {
     const agent = input.agent ?? this.agent;
     if (!agent) return path;
-    if (path === "/memory/retrieve") return `/memory/agents/${encodeURIComponent(agent)}/retrieve`;
-    if (path === "/memory") return `/memory/agents/${encodeURIComponent(agent)}`;
+    if (path === "/memory/retrieve")
+      return `/memory/agents/${encodeURIComponent(agent)}/retrieve`;
+    if (path === "/memory")
+      return `/memory/agents/${encodeURIComponent(agent)}`;
     return path;
   }
 
@@ -436,7 +507,8 @@ export class Chiro {
 
         const payload = await parseResponse(response);
         const message =
-          errorMessage(payload) ?? `Achiral request failed with status ${response.status}`;
+          errorMessage(payload) ??
+          `Achiral request failed with status ${response.status}`;
         const code = errorCode(payload);
 
         if (attempt < attempts - 1 && retryableStatus(response.status)) {
@@ -444,7 +516,11 @@ export class Chiro {
           continue;
         }
 
-        throw new ChiroError(message, { status: response.status, code, response: payload });
+        throw new ChiroError(message, {
+          status: response.status,
+          code,
+          response: payload,
+        });
       } catch (error) {
         lastError = error;
         if (error instanceof ChiroError || attempt >= attempts - 1) {
@@ -473,8 +549,13 @@ export class Chiro {
     if (!response.ok) {
       const payload = await parseResponse(response);
       throw new ChiroError(
-        errorMessage(payload) ?? `Achiral request failed with status ${response.status}`,
-        { status: response.status, code: errorCode(payload), response: payload },
+        errorMessage(payload) ??
+          `Achiral request failed with status ${response.status}`,
+        {
+          status: response.status,
+          code: errorCode(payload),
+          response: payload,
+        },
       );
     }
 
@@ -523,7 +604,13 @@ function shouldRetry(method: string) {
 }
 
 function retryableStatus(status: number) {
-  return status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
+  return (
+    status === 408 ||
+    status === 409 ||
+    status === 425 ||
+    status === 429 ||
+    status >= 500
+  );
 }
 
 function backoffMs(attempt: number) {
@@ -579,7 +666,9 @@ function stringValue(value: unknown) {
   return typeof value === "string" ? value : undefined;
 }
 
-async function* parseEventStream<T>(body: ReadableStream<Uint8Array>): AsyncIterable<T> {
+async function* parseEventStream<T>(
+  body: ReadableStream<Uint8Array>,
+): AsyncIterable<T> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

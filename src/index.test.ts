@@ -1,4 +1,9 @@
-import { Chiro, type FetchLike, type TombstoneReceipt } from "./index.js";
+import {
+  Chiro,
+  type FetchLike,
+  type MemoryRecord,
+  type TombstoneReceipt,
+} from "./index.js";
 
 type CapturedRequest = {
   url: string;
@@ -69,13 +74,44 @@ async function run() {
     apiKey: "test",
     agent: "default",
     fetch: async (url, init) => {
-      assertEqual(new URL(String(url)).pathname, "/v1/memory/agents/api%20sentinel/mem%2F1");
+      assertEqual(
+        new URL(String(url)).pathname,
+        "/v1/memory/agents/api%20sentinel/mem%2F1",
+      );
       assertEqual(init?.method, "DELETE");
       return Response.json(receipt);
     },
   });
-  const result: TombstoneReceipt = await scoped.delete(receipt.id, { agent: "api sentinel" });
+  const result: TombstoneReceipt = await scoped.delete(receipt.id, {
+    agent: "api sentinel",
+  });
   assertEqual(result, receipt);
+
+  // A recalled memory as the API's serializer returns it.
+  const recalled: MemoryRecord = {
+    id: "mem_789",
+    content: "Deploys freeze on Fridays.",
+    trust: "untrusted",
+    memoryTier: "semantic",
+  };
+  const recallChiro = new Chiro({
+    apiKey: "acm_test",
+    fetch: async () =>
+      Response.json({
+        object: "memory.search_result",
+        data: [recalled, { id: "mem_790", memoryTier: null }],
+      }),
+  });
+  const [labelled, untiered] =
+    (await recallChiro.retrieve({ query: "deploys" })).data ?? [];
+  const trust: "trusted" | "untrusted" | undefined = labelled?.trust;
+  const memoryTier: string | null | undefined = labelled?.memoryTier;
+  assertEqual(trust, "untrusted");
+  assertEqual(memoryTier, "semantic");
+  assertEqual(untiered?.memoryTier, null);
+  // @ts-expect-error trust is only "trusted" or "untrusted"
+  const badTrust: MemoryRecord = { id: "mem_791", trust: "maybe" };
+  void badTrust;
 
   // History is per environment, never per agent.
   const historyRequests: CapturedRequest[] = [];
@@ -93,37 +129,75 @@ async function run() {
     fetch: async (url, init) => {
       const path = new URL(String(url)).pathname;
       if (path.endsWith("/retrieve")) {
-        return Response.json({ matches: [{ ref: "event:a:r1", offset: 15000, snippet: "EU excluded" }] });
+        return Response.json({
+          matches: [
+            { ref: "event:a:r1", offset: 15000, snippet: "EU excluded" },
+          ],
+        });
       }
       const body = JSON.parse(String(init?.body));
       assertEqual(path, "/v1/memory/history/window");
       assertEqual(body.ref, "event:a:r1");
       if (body.offset === 15000) {
-        return Response.json({ status: "available", complete: false, passage: { offset: 15000, nextOffset: 27000 } });
+        return Response.json({
+          status: "available",
+          complete: false,
+          passage: { offset: 15000, nextOffset: 27000 },
+        });
       }
       assertEqual(body.offset, 27000);
       return Response.json({ status: "unavailable" });
     },
   });
-  const { matches: [match] } = await pages.history.retrieve({ cue: "EU excluded" });
-  const page = await pages.history.window({ ref: match.ref, offset: match.offset });
+  const {
+    matches: [match],
+  } = await pages.history.retrieve({ cue: "EU excluded" });
+  const page = await pages.history.window({
+    ref: match.ref,
+    offset: match.offset,
+  });
   if (page.status !== "available") throw new Error("Expected a passage");
   assertEqual(page.complete, false);
   assertEqual(page.passage.offset, 15000);
   assertEqual(page.passage.nextOffset, 27000);
-  assertEqual((await pages.history.window({ ref: match.ref, offset: page.passage.nextOffset })).status, "unavailable");
+  assertEqual(
+    (
+      await pages.history.window({
+        ref: match.ref,
+        offset: page.passage.nextOffset,
+      })
+    ).status,
+    "unavailable",
+  );
 
   const exclude = Array.from({ length: 51 }, (_, i) => `event:a:h${i}`);
-  await historyChiro.history.retrieve({ cue: "Acme rollout", source: "event", exclude, limit: 2 });
+  await historyChiro.history.retrieve({
+    cue: "Acme rollout",
+    source: "event",
+    exclude,
+    limit: 2,
+  });
   await historyChiro.history.window({ ref: "event:a:h1", before: 1 });
   await historyChiro.events.ingestBatch([
-    { id: "deploy-1", type: "deployment.completed", source: "ci", text: "api deployed" },
+    {
+      id: "deploy-1",
+      type: "deployment.completed",
+      source: "ci",
+      text: "api deployed",
+    },
   ]);
 
   await historyChiro.history.read({ cursor: "page+/=1" });
   await historyChiro.history.window({ ref: "event:a:h1", before: 0, after: 0 });
-  assertEqual(new URL(historyRequests[5].url).searchParams.get("cursor"), "page+/=1");
-  assertRequest(historyRequests[6], "POST", { ref: "event:a:h1", before: 0, after: 0 });
+  assertEqual(
+    new URL(historyRequests[5].url).searchParams.get("cursor"),
+    "page+/=1",
+  );
+  assertRequest(historyRequests[6], "POST", {
+    ref: "event:a:h1",
+    before: 0,
+    after: 0,
+  });
 
   assertPath(historyRequests[0], "/memory/history");
   assertRequest(historyRequests[0], "GET", undefined);
@@ -140,18 +214,36 @@ async function run() {
   assertRequest(historyRequests[3], "POST", { ref: "event:a:h1", before: 1 });
   assertPath(historyRequests[4], "/memory/events/batch");
   assertRequest(historyRequests[4], "POST", {
-    records: [{ id: "deploy-1", type: "deployment.completed", source: "ci", text: "api deployed" }],
+    records: [
+      {
+        id: "deploy-1",
+        type: "deployment.completed",
+        source: "ci",
+        text: "api deployed",
+      },
+    ],
   });
 }
 
-function assertRequest(request: CapturedRequest, method: string, body: unknown) {
+function assertRequest(
+  request: CapturedRequest,
+  method: string,
+  body: unknown,
+) {
   assertEqual(request.init?.method, method);
-  assertEqual(request.init?.body === undefined ? undefined : JSON.parse(String(request.init.body)), body);
+  assertEqual(
+    request.init?.body === undefined
+      ? undefined
+      : JSON.parse(String(request.init.body)),
+    body,
+  );
 }
 
 function assertEqual(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    throw new Error(
+      `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+    );
   }
 }
 
